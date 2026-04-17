@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Система бронирования столов</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <section id="loginView" class="view active">
+      <div class="auth-card glass">
+        <div class="auth-header">
+          <p class="eyebrow">ИП Нефедов О.Е.</p>
+          <h1>Система бронирования столов</h1>
+          <p class="muted">Авторизация администратора</p>
+        </div>
+
+        <form id="loginForm" class="form-grid">
+          <label>
+            <span>Логин</span>
+            <input type="text" name="username" placeholder="Введите логин" required />
+          </label>
+          <label>
+            <span>Пароль</span>
+            <input type="password" name="password" placeholder="Введите пароль" required />
+          </label>
+          <button type="submit" class="primary-button">Войти</button>
+        </form>
+
+        <div class="demo-box">
+          <strong>Демо-доступ:</strong>
+          <span>admin / admin123</span>
+        </div>
+        <p id="loginError" class="error-text"></p>
+      </div>
+    </section>
+
+    <section id="adminView" class="view">
+      <header class="topbar glass">
+        <div>
+          <p class="eyebrow">Административная панель</p>
+          <h2>Управление бронированием столов</h2>
+        </div>
+        <div class="topbar-actions">
+          <div class="user-badge">
+            <span id="currentUserName"></span>
+          </div>
+          <button id="logoutButton" class="ghost-button">Выйти</button>
+        </div>
+      </header>
+
+      <main class="dashboard-grid">
+        <section class="left-column">
+          <div class="panel glass filters-panel">
+            <div class="filters-copy">
+              <h3>Фильтр занятости</h3>
+              <p class="muted">
+                Выберите дату и при необходимости укажите время, чтобы посмотреть актуальную
+                занятость столов.
+              </p>
+            </div>
+
+            <div class="filter-controls">
+              <label
+                class="inline-field picker-field"
+                data-picker-type="date"
+                data-placeholder="Выберите дату"
+                data-date-window-days="7"
+              >
+                <span>Дата</span>
+                <input type="hidden" id="selectedDate" />
+                <button type="button" class="picker-trigger" data-picker-trigger>
+                  <span class="picker-trigger-value" data-picker-value></span>
+                  <span class="picker-trigger-icon" aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="picker-popover glass" data-picker-popover></div>
+              </label>
+              <label
+                class="inline-field picker-field"
+                data-picker-type="time"
+                data-time-role="filter"
+                data-placeholder="Без времени"
+                data-empty-label="Без времени"
+                data-allow-empty="true"
+                data-step-minutes="15"
+              >
+                <span>Время</span>
+                <input type="hidden" id="selectedTime" />
+                <button type="button" class="picker-trigger" data-picker-trigger>
+                  <span class="picker-trigger-value" data-picker-value></span>
+                  <span class="picker-trigger-icon" aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="picker-popover glass" data-picker-popover></div>
+              </label>
+            </div>
+
+            <p id="filterSummary" class="muted filter-summary"></p>
+
+            <div class="legend">
+              <span><i class="dot free"></i> свободен</span>
+              <span><i class="dot occupied"></i> занят сейчас</span>
+              <span><i class="dot upcoming"></i> бронь в ближайший час</span>
+            </div>
+          </div>
+
+          <div class="panel glass">
+            <div class="panel-head">
+              <div>
+                <h3>Столы</h3>
+                <p id="tablesHint" class="muted">Нажмите на стол, чтобы открыть форму бронирования.</p>
+              </div>
+            </div>
+            <div id="tablesGrid" class="tables-grid"></div>
+          </div>
+        </section>
+
+        <section class="right-column">
+          <div class="panel glass">
+            <div class="panel-head">
+              <div>
+                <h3>Бронирования</h3>
+                <p id="reservationListHint" class="muted">
+                  Список бронирований за выбранную дату.
+                </p>
+              </div>
+            </div>
+            <div id="reservationList" class="reservation-list"></div>
+          </div>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal glass">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Управление бронью</p>
+          <h3 id="modalTitle">Стол</h3>
+          <p id="modalMeta" class="muted"></p>
+        </div>
+        <button id="closeModalButton" class="icon-button" type="button" aria-label="Закрыть">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-layout">
+        <form id="reservationForm" class="form-grid">
+          <input type="hidden" name="reservationId" />
+          <input type="hidden" name="tableId" />
+
+          <label
+            class="picker-field"
+            data-picker-type="date"
+            data-placeholder="Выберите дату"
+            data-date-window-days="7"
+          >
+            <span>Дата</span>
+            <input type="hidden" name="reservationDate" required />
+            <button type="button" class="picker-trigger" data-picker-trigger>
+              <span class="picker-trigger-value" data-picker-value></span>
+              <span class="picker-trigger-icon" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="picker-popover glass" data-picker-popover></div>
+          </label>
+          <label
+            class="picker-field"
+            data-picker-type="time"
+            data-time-role="start"
+            data-placeholder="Выберите время"
+            data-step-minutes="15"
+          >
+            <span>Время начала</span>
+            <input type="hidden" name="startTime" required />
+            <button type="button" class="picker-trigger" data-picker-trigger>
+              <span class="picker-trigger-value" data-picker-value></span>
+              <span class="picker-trigger-icon" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="picker-popover glass" data-picker-popover></div>
+          </label>
+          <label
+            class="picker-field"
+            data-picker-type="time"
+            data-time-role="end"
+            data-placeholder="Выберите время"
+            data-step-minutes="15"
+          >
+            <span>Время окончания</span>
+            <input type="hidden" name="endTime" required />
+            <button type="button" class="picker-trigger" data-picker-trigger>
+              <span class="picker-trigger-value" data-picker-value></span>
+              <span class="picker-trigger-icon" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="picker-popover glass" data-picker-popover></div>
+          </label>
+          <label>
+            <span>Количество гостей</span>
+            <input type="number" name="guestCount" min="1" required />
+          </label>
+          <label>
+            <span>Имя клиента</span>
+            <input type="text" name="customerName" required />
+          </label>
+          <label>
+            <span>Телефон</span>
+            <input
+              type="text"
+              name="phone"
+              inputmode="numeric"
+              autocomplete="tel"
+              maxlength="12"
+              placeholder="+7XXXXXXXXXX"
+              required
+            />
+          </label>
+          <label class="full-width">
+            <span>Комментарий</span>
+            <textarea name="comment" rows="3" placeholder="Дополнительная информация"></textarea>
+          </label>
+
+          <div class="form-actions full-width">
+            <button type="submit" class="primary-button">Сохранить бронь</button>
+            <button type="button" id="resetFormButton" class="ghost-button">Новая бронь</button>
+          </div>
+          <p id="formError" class="error-text full-width"></p>
+        </form>
+
+        <aside class="side-panel">
+          <div class="panel-head compact">
+            <h4>Брони выбранного стола</h4>
+            <p id="tableReservationHint" class="muted">
+              Список бронирований по выбранной дате.
+            </p>
+          </div>
+          <div id="tableReservationList" class="reservation-list compact"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/ui/PickerControls.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

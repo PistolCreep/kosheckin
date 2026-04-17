@@ -1,0 +1,10 @@
+{
+  "name": "nefedov-booking-app-node-sqlite",
+  "version": "3.0.0",
+  "description": "Веб-приложение для бронирования столов с ООП-архитектурой и SQLite без внешних зависимостей",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js"
+  }
+}
