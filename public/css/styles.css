@@ -358,6 +358,22 @@ select:disabled {
   gap: 8px;
 }
 
+.field-error {
+  min-height: 18px;
+  color: #ffb3b3;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.field-group.has-error input {
+  border-color: rgba(244, 125, 125, 0.86);
+  box-shadow: 0 0 0 4px rgba(244, 125, 125, 0.12);
+}
+
+.field-group.has-error span:first-child {
+  color: #ffd0d0;
+}
+
 .form-grid label span,
 .status-field span {
   font-size: 14px;
@@ -387,6 +403,10 @@ select:disabled {
   border-radius: 20px;
   background: rgba(76, 201, 138, 0.12);
   border: 1px solid rgba(76, 201, 138, 0.22);
+}
+
+.success-card.hidden {
+  display: none;
 }
 
 .success-card strong {

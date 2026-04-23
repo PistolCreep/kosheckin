@@ -311,7 +311,9 @@ class AdminBookingApp {
       groups.set(reservation.reservationDate, items);
     });
 
-    return [...groups.entries()].map(([date, items]) => ({ date, items }));
+    return [...groups.entries()]
+      .map(([date, items]) => ({ date, items }))
+      .sort((left, right) => right.date.localeCompare(left.date));
   }
 
   formatHumanDate(dateString) {

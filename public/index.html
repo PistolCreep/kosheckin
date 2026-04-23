@@ -138,8 +138,10 @@
               autocomplete="tel"
               maxlength="12"
               placeholder="+7XXXXXXXXXX"
+              aria-describedby="phoneFieldError"
               required
             />
+            <small id="phoneFieldError" class="field-error hidden" aria-live="polite"></small>
           </label>
 
           <label class="full-width">
@@ -154,7 +156,7 @@
           <p id="bookingError" class="error-text full-width"></p>
 
           <div id="bookingSuccess" class="success-card full-width hidden" aria-live="polite">
-            <strong id="bookingSuccessTitle">Бронь создана</strong>
+            <strong id="bookingSuccessTitle"></strong>
             <p id="bookingSuccessText"></p>
           </div>
         </form>

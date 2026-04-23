@@ -33,14 +33,21 @@ class PublicBookingApp {
     this.api = new PublicApiClient();
     this.form = document.getElementById('bookingForm');
     this.errorNode = document.getElementById('bookingError');
+    this.phoneFieldGroup = this.form?.phone?.closest('label') || null;
+    this.phoneFieldErrorNode = document.getElementById('phoneFieldError');
     this.successNode = document.getElementById('bookingSuccess');
     this.successTitleNode = document.getElementById('bookingSuccessTitle');
     this.successTextNode = document.getElementById('bookingSuccessText');
     this.submitButton = document.getElementById('submitBookingButton');
+    this.successHideTimeoutId = null;
     this.ui = {
       pickerByInput: new Map(),
       phoneField: null,
     };
+
+    if (this.phoneFieldGroup) {
+      this.phoneFieldGroup.classList.add('field-group');
+    }
 
     this.setupUiControllers();
   }
@@ -49,6 +56,7 @@ class PublicBookingApp {
     this.bindEvents();
     this.setDefaultValues();
     this.refreshTimePickers();
+    this.clearMessages();
   }
 
   setupUiControllers() {
@@ -67,6 +75,8 @@ class PublicBookingApp {
     this.form.reservationDate.addEventListener('change', () => this.refreshTimePickers());
     this.form.startTime.addEventListener('change', () => this.refreshTimePickers());
     this.form.endTime.addEventListener('change', () => this.refreshTimePickers());
+    this.form.phone.addEventListener('input', () => this.handlePhoneInput());
+    this.form.phone.addEventListener('blur', () => this.handlePhoneBlur());
   }
 
   setDefaultValues() {
@@ -120,7 +130,7 @@ class PublicBookingApp {
     const validationError = this.validatePayload(payload);
 
     if (validationError) {
-      this.errorNode.textContent = validationError;
+      this.showValidationError(validationError, payload);
       return;
     }
 
@@ -187,24 +197,103 @@ class PublicBookingApp {
     return '';
   }
 
+  showValidationError(message, payload) {
+    this.errorNode.textContent = message;
+
+    if (!payload.phone) {
+      this.setPhoneFieldError('Укажите телефон.');
+      this.form.phone.focus();
+      return;
+    }
+
+    if (!PHONE_PATTERN.test(payload.phone)) {
+      this.setPhoneFieldError('Телефон должен быть в формате +7XXXXXXXXXX.');
+      this.form.phone.focus();
+      return;
+    }
+
+    this.clearPhoneFieldError();
+  }
+
+  handlePhoneInput() {
+    if (String(this.form.phone.value || '').trim()) {
+      this.clearPhoneFieldError();
+    }
+  }
+
+  handlePhoneBlur() {
+    const phone = String(this.form.phone.value || '').trim();
+
+    if (!phone) {
+      this.setPhoneFieldError('Укажите телефон.');
+      return;
+    }
+
+    if (!PHONE_PATTERN.test(phone)) {
+      this.setPhoneFieldError('Телефон должен быть в формате +7XXXXXXXXXX.');
+      return;
+    }
+
+    this.clearPhoneFieldError();
+  }
+
+  setPhoneFieldError(message) {
+    if (!this.phoneFieldGroup || !this.phoneFieldErrorNode) {
+      return;
+    }
+
+    this.phoneFieldGroup.classList.add('has-error');
+    this.phoneFieldErrorNode.textContent = message;
+    this.phoneFieldErrorNode.classList.remove('hidden');
+    this.form.phone.setAttribute('aria-invalid', 'true');
+  }
+
+  clearPhoneFieldError() {
+    if (!this.phoneFieldGroup || !this.phoneFieldErrorNode) {
+      return;
+    }
+
+    this.phoneFieldGroup.classList.remove('has-error');
+    this.phoneFieldErrorNode.textContent = '';
+    this.phoneFieldErrorNode.classList.add('hidden');
+    this.form.phone.removeAttribute('aria-invalid');
+  }
+
   showSuccess(reservation) {
     const tableDetails = reservation.tableNumber
       ? ` Мы подобрали стол №${reservation.tableNumber}.`
       : '';
 
+    this.clearSuccessHideTimeout();
     this.successTitleNode.textContent = 'Бронь успешно создана';
     this.successTextNode.textContent =
       `${this.formatHumanDate(reservation.reservationDate)}, ${reservation.startTime} - ${reservation.endTime}. `
       + `Статус заявки: ${reservation.bookingStatusLabel}.${tableDetails}`;
     this.successNode.classList.remove('hidden');
     this.successNode.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    this.successHideTimeoutId = window.setTimeout(() => {
+      this.hideSuccess();
+    }, 4000);
   }
 
   clearMessages() {
     this.errorNode.textContent = '';
+    this.clearPhoneFieldError();
+    this.hideSuccess();
+  }
+
+  hideSuccess() {
+    this.clearSuccessHideTimeout();
     this.successNode.classList.add('hidden');
     this.successTitleNode.textContent = '';
     this.successTextNode.textContent = '';
+  }
+
+  clearSuccessHideTimeout() {
+    if (this.successHideTimeoutId !== null) {
+      window.clearTimeout(this.successHideTimeoutId);
+      this.successHideTimeoutId = null;
+    }
   }
 
   resetForm(reservationDate) {
@@ -214,6 +303,8 @@ class PublicBookingApp {
     if (this.ui.phoneField) {
       this.ui.phoneField.clear();
     }
+
+    this.clearPhoneFieldError();
 
     this.syncPicker(this.form.reservationDate);
     this.syncPicker(this.form.startTime);
