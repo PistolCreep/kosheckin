@@ -69,6 +69,7 @@ class DatabaseManager {
       return;
     }
 
+    this.ensureReservationStatusColumn();
     this.ensureReservationIndexes();
   }
 
@@ -84,12 +85,34 @@ class DatabaseManager {
         customer_name TEXT NOT NULL,
         phone TEXT NOT NULL,
         comment TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'new',
         created_at TEXT NOT NULL,
         FOREIGN KEY(table_id) REFERENCES restaurant_tables(id) ON DELETE CASCADE
       );
     `);
 
+    this.ensureReservationStatusColumn();
     this.ensureReservationIndexes();
+  }
+
+  ensureReservationStatusColumn() {
+    const columns = this.db.prepare('PRAGMA table_info(reservations)').all();
+    const hasStatus = columns.some((column) => column.name === 'status');
+
+    if (!hasStatus) {
+      this.db.exec(`
+        ALTER TABLE reservations
+        ADD COLUMN status TEXT NOT NULL DEFAULT 'new'
+      `);
+    }
+
+    this.db.exec(`
+      UPDATE reservations
+      SET status = 'new'
+      WHERE status IS NULL
+        OR TRIM(status) = ''
+        OR status NOT IN ('new', 'confirmed', 'completed', 'cancelled')
+    `);
   }
 
   normalizeReservationPhones() {
@@ -187,9 +210,10 @@ class DatabaseManager {
           customer_name,
           phone,
           comment,
+          status,
           created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       for (const row of legacyRows) {
@@ -206,6 +230,7 @@ class DatabaseManager {
           row.customerName,
           row.phone,
           row.comment || '',
+          'new',
           row.createdAt,
         );
       }

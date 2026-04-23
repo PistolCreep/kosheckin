@@ -12,6 +12,26 @@ class ReservationService {
     this.reservationRepository = reservationRepository;
     this.tableRepository = tableRepository;
     this.validator = validator;
+    this.bookingStatusAliases = new Map([
+      ['new', 'new'],
+      ['новая', 'new'],
+      ['confirmed', 'confirmed'],
+      ['подтверждена', 'confirmed'],
+      ['completed', 'completed'],
+      ['завершена', 'completed'],
+      ['cancelled', 'cancelled'],
+      ['отменена', 'cancelled'],
+    ]);
+    this.bookingStatusLabels = {
+      new: 'Новая',
+      confirmed: 'Подтверждена',
+      completed: 'Завершена',
+      cancelled: 'Отменена',
+    };
+  }
+
+  listAll() {
+    return this.reservationRepository.findAll().map((reservation) => this.enrichReservation(reservation));
   }
 
   listByDate(date, time = null) {
@@ -20,13 +40,15 @@ class ReservationService {
       : this.reservationRepository.findAllByDate(date);
 
     return reservations.map((reservation) => ({
-      ...reservation,
+      ...this.enrichReservation(reservation),
       ...this.getReservationStatusMeta(reservation, time),
     }));
   }
 
   listByTableAndDate(tableId, date) {
-    return this.reservationRepository.findByTableAndDate(tableId, date);
+    return this.reservationRepository
+      .findByTableAndDate(tableId, date)
+      .map((reservation) => this.enrichReservation(reservation));
   }
 
   getOccupiedIntervals(tableId, date, excludedReservationId = null) {
@@ -40,33 +62,61 @@ class ReservationService {
   }
 
   create(payload) {
-    const normalized = this.normalizePayload(payload);
+    const normalized = this.normalizeAdminPayload(payload);
     this.validateBusinessRules(normalized);
-    normalized.createdAt = new Date().toISOString();
-    return this.reservationRepository.create(normalized);
+
+    return this.createReservation({
+      ...normalized,
+      status: this.normalizeBookingStatus(payload.status, 'new'),
+    });
+  }
+
+  createPublic(payload) {
+    const normalized = this.normalizePublicPayload(payload);
+    this.validatePublicBusinessRules(normalized);
+
+    const availableTable = this.findAvailableTable(
+      normalized.guestCount,
+      normalized.reservationDate,
+      normalized.startTime,
+      normalized.endTime,
+    );
+
+    if (!availableTable) {
+      throw new HttpError(
+        409,
+        `На выбранные дату и время нет свободных столов для ${normalized.guestCount} гостей.`,
+      );
+    }
+
+    return this.createReservation({
+      ...normalized,
+      tableId: availableTable.id,
+      status: 'new',
+    });
   }
 
   update(id, payload) {
-    const existing = this.reservationRepository.findById(id);
-    if (!existing) {
-      throw new HttpError(404, 'Бронирование не найдено.');
-    }
-
-    const normalized = this.normalizePayload(payload);
+    const existing = this.requireReservation(id);
+    const normalized = this.normalizeAdminPayload(payload);
     this.validateBusinessRules(normalized, id);
-    return this.reservationRepository.update(id, normalized);
+    const updated = this.reservationRepository.update(existing.id, normalized);
+    return this.enrichReservation(updated);
+  }
+
+  updateStatus(id, status) {
+    const existing = this.requireReservation(id);
+    const normalizedStatus = this.normalizeBookingStatus(status);
+    const updated = this.reservationRepository.updateStatus(existing.id, normalizedStatus);
+    return this.enrichReservation(updated);
   }
 
   delete(id) {
-    const existing = this.reservationRepository.findById(id);
-    if (!existing) {
-      throw new HttpError(404, 'Бронирование не найдено.');
-    }
-
-    this.reservationRepository.delete(id);
+    const existing = this.requireReservation(id);
+    this.reservationRepository.delete(existing.id);
   }
 
-  normalizePayload(payload) {
+  normalizeAdminPayload(payload) {
     return {
       tableId: this.validator.requireInteger(payload.tableId, 'Стол'),
       reservationDate: this.validator.requireDate(payload.reservationDate, 'Дата'),
@@ -77,6 +127,70 @@ class ReservationService {
       phone: this.validator.requirePhone(payload.phone, 'Телефон'),
       comment: this.validator.optionalString(payload.comment),
     };
+  }
+
+  normalizePublicPayload(payload) {
+    return {
+      reservationDate: this.validator.requireDate(payload.reservationDate, 'Дата'),
+      startTime: this.validator.requireTime(payload.startTime, 'Время начала'),
+      endTime: this.validator.requireTime(payload.endTime, 'Время окончания'),
+      guestCount: this.validator.requireInteger(payload.guestCount, 'Количество гостей'),
+      customerName: this.validator.requireString(payload.customerName, 'Имя'),
+      phone: this.validator.requirePhone(payload.phone, 'Телефон'),
+      comment: this.validator.optionalString(payload.comment),
+    };
+  }
+
+  createReservation(payload) {
+    const created = this.reservationRepository.create({
+      ...payload,
+      createdAt: new Date().toISOString(),
+    });
+
+    return this.enrichReservation(created);
+  }
+
+  enrichReservation(reservation) {
+    if (!reservation) {
+      return null;
+    }
+
+    return {
+      ...reservation,
+      bookingStatusLabel: this.getBookingStatusLabel(reservation.bookingStatus),
+    };
+  }
+
+  getBookingStatusLabel(status) {
+    return this.bookingStatusLabels[status] || this.bookingStatusLabels.new;
+  }
+
+  normalizeBookingStatus(status, defaultStatus = null) {
+    if (status === undefined || status === null || String(status).trim() === '') {
+      if (defaultStatus) {
+        return defaultStatus;
+      }
+
+      throw new HttpError(400, 'Поле «Статус» заполнено некорректно.');
+    }
+
+    const rawStatus = String(status).trim().toLowerCase();
+    const normalizedStatus = this.bookingStatusAliases.get(rawStatus);
+
+    if (!normalizedStatus) {
+      throw new HttpError(400, 'Недопустимый статус бронирования.');
+    }
+
+    return normalizedStatus;
+  }
+
+  requireReservation(id) {
+    const reservation = this.reservationRepository.findById(id);
+    if (!reservation) {
+      throw new HttpError(404, 'Бронирование не найдено.');
+    }
+
+    return reservation;
   }
 
   getReservationStatusMeta(reservation, selectedTime) {
@@ -149,34 +263,81 @@ class ReservationService {
 
   validateBusinessRules(payload, reservationId = null) {
     this.validateReservationDateWindow(payload.reservationDate);
-
+    this.validateTimeRange(payload.startTime, payload.endTime);
     const table = this.tableRepository.findById(payload.tableId);
     if (!table) {
       throw new HttpError(404, 'Стол не найден.');
     }
 
-    if (this.toMinutes(payload.endTime) <= this.toMinutes(payload.startTime)) {
-      throw new HttpError(400, 'Время окончания должно быть больше времени начала.');
-    }
-
-    if (payload.guestCount > table.seatsCount) {
-      throw new HttpError(
-        400,
-        `Для выбранного стола допустимо не более ${table.seatsCount} гостей.`,
-      );
-    }
-
-    const conflict = this.reservationRepository.findOverlappingReservation(
-      payload.tableId,
+    this.validateTableCapacity(table, payload.guestCount);
+    this.validateReservationConflict(
+      table.id,
       payload.reservationDate,
       payload.startTime,
       payload.endTime,
       reservationId,
     );
+  }
+
+  validatePublicBusinessRules(payload) {
+    this.validateReservationDateWindow(payload.reservationDate);
+    this.validateTimeRange(payload.startTime, payload.endTime);
+
+    const suitableTables = this.getCandidateTablesForGuestCount(payload.guestCount);
+    if (!suitableTables.length) {
+      throw new HttpError(
+        400,
+        `Для ${payload.guestCount} гостей нет подходящих столов по вместимости.`,
+      );
+    }
+  }
+
+  validateTableCapacity(table, guestCount) {
+    if (guestCount > table.seatsCount) {
+      throw new HttpError(
+        400,
+        `Для выбранного стола допустимо не более ${table.seatsCount} гостей.`,
+      );
+    }
+  }
+
+  validateTimeRange(startTime, endTime) {
+    if (this.toMinutes(endTime) <= this.toMinutes(startTime)) {
+      throw new HttpError(400, 'Время окончания должно быть больше времени начала.');
+    }
+  }
+
+  validateReservationConflict(tableId, reservationDate, startTime, endTime, reservationId = null) {
+    const conflict = this.reservationRepository.findOverlappingReservation(
+      tableId,
+      reservationDate,
+      startTime,
+      endTime,
+      reservationId,
+    );
 
     if (conflict) {
-      throw new HttpError(409, 'На выбранную дату и время этот стол уже забронирован.');
+      throw new HttpError(409, 'На выбранные дату и время этот стол уже забронирован.');
     }
+  }
+
+  getCandidateTablesForGuestCount(guestCount) {
+    return this.tableRepository.findAll()
+      .filter((table) => table.seatsCount >= guestCount)
+      .sort((left, right) => (
+        left.seatsCount - right.seatsCount || left.tableNumber - right.tableNumber
+      ));
+  }
+
+  findAvailableTable(guestCount, reservationDate, startTime, endTime) {
+    const suitableTables = this.getCandidateTablesForGuestCount(guestCount);
+
+    return suitableTables.find((table) => !this.reservationRepository.findOverlappingReservation(
+      table.id,
+      reservationDate,
+      startTime,
+      endTime,
+    )) || null;
   }
 
   toMinutes(time) {

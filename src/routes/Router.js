@@ -19,8 +19,12 @@ class Router {
         return this.handleApi(req, res, pathname, controllers);
       }
 
-      if (pathname === '/' || pathname === '/login' || pathname === '/admin') {
+      if (pathname === '/') {
         return this.serveFile(res, path.join(this.publicDir, 'index.html'));
+      }
+
+      if (pathname === '/login' || pathname === '/admin') {
+        return this.serveFile(res, path.join(this.publicDir, 'admin.html'));
       }
 
       return this.handleStatic(res, pathname);
@@ -44,6 +48,15 @@ class Router {
     if (pathname === '/api/auth/logout' && method === 'POST') {
       this.authMiddleware.requireAuth(req);
       return controllers.auth.logout(req, res);
+    }
+
+    if (pathname === '/api/public/reservations' && method === 'POST') {
+      return controllers.reservations.createPublic(req, res, this.requestParser);
+    }
+
+    if (pathname === '/api/admin/reservations' && method === 'GET') {
+      this.authMiddleware.requireAuth(req);
+      return controllers.reservations.listAll(req, res);
     }
 
     if (pathname === '/api/tables' && method === 'GET') {
@@ -78,13 +91,30 @@ class Router {
       return controllers.reservations.delete(req, res, reservationMatch[1]);
     }
 
+    const adminReservationStatusMatch = pathname.match(/^\/api\/admin\/reservations\/(\d+)\/status$/);
+    if (adminReservationStatusMatch && method === 'PATCH') {
+      this.authMiddleware.requireAuth(req);
+      return controllers.reservations.updateStatus(
+        req,
+        res,
+        this.requestParser,
+        adminReservationStatusMatch[1],
+      );
+    }
+
+    const adminReservationMatch = pathname.match(/^\/api\/admin\/reservations\/(\d+)$/);
+    if (adminReservationMatch && method === 'DELETE') {
+      this.authMiddleware.requireAuth(req);
+      return controllers.reservations.delete(req, res, adminReservationMatch[1]);
+    }
+
     throw new HttpError(404, 'Маршрут не найден.');
   }
 
   handleStatic(res, pathname) {
     const safePath = path.normalize(path.join(this.publicDir, pathname));
     if (!safePath.startsWith(this.publicDir)) {
-      throw new HttpError(403, 'Доступ запрещён.');
+      throw new HttpError(403, 'Доступ запрещен.');
     }
 
     if (!fs.existsSync(safePath) || fs.statSync(safePath).isDirectory()) {

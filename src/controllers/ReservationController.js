@@ -7,6 +7,11 @@ class ReservationController {
     this.responseHelper = responseHelper;
   }
 
+  listAll(req, res) {
+    const reservations = this.reservationService.listAll();
+    this.responseHelper.json(res, 200, { success: true, reservations });
+  }
+
   listByDate(req, res, requestParser) {
     const url = requestParser.parseUrl(req);
     const dateParam = url.searchParams.get('date');
@@ -24,9 +29,21 @@ class ReservationController {
     this.responseHelper.json(res, 201, { success: true, reservation });
   }
 
+  async createPublic(req, res, requestParser) {
+    const body = await requestParser.parseJsonBody(req);
+    const reservation = this.reservationService.createPublic(body);
+    this.responseHelper.json(res, 201, { success: true, reservation });
+  }
+
   async update(req, res, requestParser, id) {
     const body = await requestParser.parseJsonBody(req);
     const reservation = this.reservationService.update(Number(id), body);
+    this.responseHelper.json(res, 200, { success: true, reservation });
+  }
+
+  async updateStatus(req, res, requestParser, id) {
+    const body = await requestParser.parseJsonBody(req);
+    const reservation = this.reservationService.updateStatus(Number(id), body.status);
     this.responseHelper.json(res, 200, { success: true, reservation });
   }
 

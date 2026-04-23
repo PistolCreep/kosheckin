@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kosh Lounge — админка бронирований</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="admin-page">
+  <div class="page-shell">
+    <section id="loginView" class="view active">
+      <div class="auth-card glass">
+        <div class="section-heading compact">
+          <p class="eyebrow">Kosh Lounge</p>
+          <h1>Управление бронированиями</h1>
+          <p class="muted">Войдите под администратором, чтобы просматривать заявки и менять их статусы.</p>
+        </div>
+
+        <form id="loginForm" class="form-grid single-column">
+          <label>
+            <span>Логин</span>
+            <input type="text" name="username" placeholder="Введите логин" required />
+          </label>
+          <label>
+            <span>Пароль</span>
+            <input type="password" name="password" placeholder="Введите пароль" required />
+          </label>
+          <button type="submit" class="primary-button">Войти</button>
+        </form>
+
+        <div class="demo-box">
+          <strong>Демо-доступ:</strong>
+          <span>admin / admin123</span>
+        </div>
+        <p id="loginError" class="error-text"></p>
+        <a href="/" class="ghost-link back-link">Вернуться на сайт</a>
+      </div>
+    </section>
+
+    <section id="adminView" class="view">
+      <header class="admin-topbar glass">
+        <div>
+          <p class="eyebrow">Kosh Lounge</p>
+          <h2>Все бронирования</h2>
+          <p id="reservationCountText" class="muted">Загрузка списка бронирований...</p>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="user-badge">
+            <span id="currentUserName"></span>
+          </div>
+          <a href="/" class="ghost-link">Сайт</a>
+          <button id="refreshButton" type="button" class="ghost-button">Обновить</button>
+          <button id="logoutButton" type="button" class="ghost-button">Выйти</button>
+        </div>
+      </header>
+
+      <section class="admin-summary-grid">
+        <article class="summary-card glass">
+          <span class="summary-label">Новые</span>
+          <strong id="summaryNew">0</strong>
+        </article>
+        <article class="summary-card glass">
+          <span class="summary-label">Подтвержденные</span>
+          <strong id="summaryConfirmed">0</strong>
+        </article>
+        <article class="summary-card glass">
+          <span class="summary-label">Завершенные</span>
+          <strong id="summaryCompleted">0</strong>
+        </article>
+        <article class="summary-card glass">
+          <span class="summary-label">Отмененные</span>
+          <strong id="summaryCancelled">0</strong>
+        </article>
+      </section>
+
+      <section class="panel glass">
+        <div class="panel-head">
+          <div>
+            <h3>Список заявок</h3>
+            <p class="muted">Изменяйте статус через выпадающий список и удаляйте ненужные записи.</p>
+          </div>
+        </div>
+
+        <p id="adminError" class="error-text"></p>
+        <div id="reservationList" class="admin-reservation-groups"></div>
+      </section>
+    </section>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
